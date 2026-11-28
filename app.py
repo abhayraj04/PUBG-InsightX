@@ -889,6 +889,15 @@ elif page == "📊 Model Benchmarking":
         use_container_width=True
     )
     
+    st.markdown("""
+    <div class='disclaimer-box'>
+        <b>💡 Model Selection & Optimization Trade-off:</b><br>
+        • <b>XGBoost Regressor</b> achieves the lowest Test MAE (<b>0.0546</b>), optimizing for minimum absolute residual error.<br>
+        • <b>Tuned HistGradientBoosting</b> achieves the lowest Test RMSE (<b>0.0763</b>), lowest Test MSE (<b>0.0058</b>), and highest explained variance (<b>R² = 0.9386</b>), with a Test MAE of 0.0547.<br>
+        • <b>Selection Justification:</b> Tuned HistGradientBoosting is selected as the deployable champion model because it penalizes extreme outlier mispredictions more heavily (via lower RMSE/MSE), captures maximum placement variance, and provides pure Scikit-Learn native deployment without external C++ runtime dependencies.
+    </div>
+    """, unsafe_allow_html=True)
+    
     st.markdown("<br>", unsafe_allow_html=True)
     
     st.markdown("### 📈 Multi-Metric Comparative Visualizations")
@@ -964,10 +973,11 @@ elif page == "ℹ️ Project Architecture":
     ### ⚙️ Leak-Free Methodology
     1. **Match-Aware Splitting:** Standard row-wise random train/test splits severely leak data because teammates and rivals in the same match share competition dynamics. This project enforces `GroupShuffleSplit` on `matchId`, ensuring $\\text{Train Matches} \\cap \\text{Test Matches} = \\emptyset$.
     2. **Group Team Mechanics:** In PUBG, all teammates finish together. The survival of the top player elevates all teammates. Group-aggregated metrics (`group_max_walkDistance`, `group_totalDistance_mean`) capture this real-world team mechanic.
-    3. **Cheat Filtering:** Excision of physically impossible records (zero-movement killers, sniper kills $>1,000$m, excessive weapon pickups) to protect model loss functions.
+    3. **Anomalous Telemetry Filtering:** Threshold-based filtering of physically impossible records (zero-movement players with multiple kills, sniper kills $>1,000$m exceeding rendering limits, inventory overflows) to protect regression loss functions from distortion. Note that threshold filtering identifies suspicious anomalies and telemetry artifacts, but does not establish cheating.
     
     ### ⚠️ Limitations & Future Enhancements
-    - **Limitations:** Modeling runs on a match-aware sample of complete matches (1,000 matches, ~92k records) to ensure RAM stability during ensemble training; player historical MMR is not provided in public telemetry.
+    - **Post-Match Feature Nuance:** `winPlacePerc` is an ex-post placement percentile, and features such as `killPlace` and group aggregations are accumulated over the match. This model provides retroactive placement assessment based on completed performance rather than pre-match outcome prediction.
+    - **Sampling Limitation:** Modeling runs on a match-aware sample of complete matches (1,000 matches, ~93k records) to ensure RAM stability during ensemble training; player historical MMR is not provided in public telemetry.
     - **Future Work:** Integration with live gaming telemetry streaming (WebSockets/Kafka) for real-time win probability forecasting; distributed training across PySpark for whole-dataset (4.45M) scale.
     """)
 

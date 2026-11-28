@@ -40,15 +40,15 @@ def main():
     # 1. Clean data: drop single null target
     df_clean = df_raw.dropna(subset=['winPlacePerc']).copy()
     
-    # 2. Filter cheat and telemetry anomalies
+    # 2. Filter anomalous gameplay records and suspicious telemetry
     total_dist = df_clean['walkDistance'] + df_clean['rideDistance'] + df_clean['swimDistance']
-    cheat_mask = (
+    anomaly_mask = (
         ((df_clean['kills'] >= 5) & (total_dist == 0)) |
         (df_clean['longestKill'] > 1000) |
         (df_clean['weaponsAcquired'] > 50) |
         (df_clean['heals'] > 40)
     )
-    df_clean = df_clean[~cheat_mask].copy()
+    df_clean = df_clean[~anomaly_mask].copy()
     print(f"Cleaned dataset records: {len(df_clean):,}")
     
     # 3. Match-Aware Sample (1,000 complete matches, seed=42)

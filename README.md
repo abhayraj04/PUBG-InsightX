@@ -15,18 +15,27 @@
 
 ---
 
-## 1. Project Overview & Business Problem
+## 1. Project Overview & Problem Definition
 
 PlayerUnknown's Battlegrounds (PUBG) is a landmark battle royale multiplayer game where up to 100 players parachute onto a remote island, scavenge for weapons, armor, and supplies, and eliminate opponents while evading an ever-shrinking playzone. The ultimate objective is to be the last surviving player or team alive ("Winner Winner Chicken Dinner").
 
 ### Project Objectives
-The primary objective of this DataMites Capstone Project (**PRCP-1012-GameWinnerPred**) is to build a scientifically rigorous, fully reproducible, and leak-free machine learning regression framework to predict a player's final placement percentile (`winPlacePerc`) based on in-match telemetry statistics, integrated seamlessly with a production-grade **Streamlit Web Application** (`app.py`).
+The primary objective of this DataMites Capstone Project (**PRCP-1012-GameWinnerPred**) is to build a scientifically rigorous, fully reproducible, and leak-free machine learning regression framework to predict a player's final placement percentile (`winPlacePerc`) based on in-match telemetry statistics, integrated with an interactive **Streamlit Web Application** (`app.py`).
 
 ### Critical Domain & Methodological Principles
-1. **Placement Regression vs. Pre-Match Outcome:** `winPlacePerc` is an end-of-match placement percentile ($[0.0, 1.0]$). Predicting this target using end-of-match statistics (e.g., total distance traveled, damage dealt, weapons acquired) is a post-match placement regression problem rather than a pre-match forecasting system. Claiming that post-match statistics predict future match outcomes before a match begins is a common methodological error that this project explicitly identifies and avoids.
-2. **Match-Aware Leakage Prevention:** In PUBG, all members of a squad or duo receive the exact same placement percentile. Standard random row splitting causes severe data leakage because teammates and match rivals appear in both training and test sets. To eliminate this risk, this project implements strict **Match-Aware Group Splitting** (`GroupShuffleSplit` on `matchId`), guaranteeing zero overlap between training and testing matches.
-3. **Cheater & Telemetry Anomaly Filtering:** Competitive telemetry data contains anomalous records caused by third-party exploits (aimbots, speed hacks, teleportation) and server disconnects. These records are rigorously audited and filtered out to prevent distortion of regression weights.
-4. **Unified Jupyter + Streamlit Workflow:** The solution is designed for end-to-end execution directly from Jupyter Notebook. Users can train the model, verify evaluation metrics, export the serialized artifact (`model/best_model.pkl`), and launch the Streamlit web dashboard without switching development environments.
+1. **Placement Percentile Regression vs. Pre-Match Win Probability:**
+   - The target variable `winPlacePerc` represents the final placement percentile achieved at the conclusion of a match, normalized between $0.0$ (last place) and $1.0$ (first place).
+   - Predicting `winPlacePerc` using end-of-match statistics (e.g., total distance traveled, damage dealt, weapons acquired, and `killPlace`) is an **ex-post placement evaluation problem**, not a pre-match winning probability forecast.
+   - Crucially, features such as `killPlace` (which represents the player's final rank in kills across all match participants) and group-level aggregations (`group_max_walkDistance`, `group_totalDistance_mean`) are accumulated throughout the entire match and finalized after combat ends. These metrics cannot be known prior to or early during match execution. Therefore, this model functions as an objective retroactive placement scoring system rather than a pre-game betting or forecasting oracle.
+2. **Match-Aware Leakage Prevention:**
+   - In PUBG, all members of a squad or duo receive the exact same placement percentile. Standard random row splitting causes severe data leakage because teammates and match rivals appear in both training and test sets.
+   - To eliminate this risk, this project implements strict **Match-Aware Group Splitting** (`GroupShuffleSplit` on `matchId`), guaranteeing zero overlap between training and testing matches.
+3. **Anomalous Gameplay Records & Telemetry Filtering:**
+   - Competitive telemetry data contains anomalous records caused by network disconnects, server coordinate desynchronization, inventory glitches, and suspicious gameplay patterns (e.g. 0 meters traveled with $\ge 5$ kills, or sniper kills $>1,000$ meters exceeding engine rendering bounds).
+   - Threshold-based heuristic filtering is applied to remove these non-physical records and prevent distortion of regression loss functions.
+   - **Important Clarification:** Threshold-based filtering identifies suspicious gameplay telemetry and non-physical outliers, but does not constitute forensic anti-cheat verification or establish malicious intent.
+4. **Unified Jupyter + Streamlit Workflow:**
+   - The project is designed for end-to-end execution directly from Jupyter Notebook. Users can train the model, verify evaluation metrics, export the serialized artifact (`model/best_model.pkl`), and launch the Streamlit web dashboard without switching development environments.
 
 ---
 
@@ -63,15 +72,16 @@ The primary objective of this DataMites Capstone Project (**PRCP-1012-GameWinner
 - **Perspective:** First-Person Perspective (FPP) modes outnumber Third-Person Perspective (TPP) by nearly 3 to 1.
 - **Team-Finish Mechanics:** All players in a group share identical `winPlacePerc`, demonstrating the necessity of group-aggregated features.
 
-### 3. Gameplay Telemetry Anomalies (Cheater Detection)
-- **Aimbot / Teleportation:** 639 players secured $\ge 5$ kills while moving exactly 0 meters.
-- **Impossible Long Snipes:** 21 players logged kills $>1,000$ meters (exceeding terrain render distance).
+### 3. Gameplay Telemetry Anomalies (Suspicious Records)
+- **Zero Movement with Kills:** 639 players registered $\ge 5$ kills while moving exactly 0 meters.
+- **Impossible Long Snipes:** 21 players logged kills $>1,000$ meters (exceeding terrain render distance limits).
 - **Inventory Glitches:** 165 players acquired $>50$ weapons in a single match (up to 236 weapons).
-- **Treatment:** All verified non-physical records were filtered out during preprocessing.
+- **Treatment:** All non-physical records were filtered out during preprocessing to protect gradient optimization. Threshold filtering removes data artifacts but does not prove cheating.
 
-### 4. Correlation Analysis
+### 4. Correlation Analysis & Post-Match Nuance
 - **Top Positive Correlates:** `walkDistance` ($r = +0.811$), `boosts` ($r = +0.634$), `weaponsAcquired` ($r = +0.584$), `damageDealt` ($r = +0.441$), `kills` ($r = +0.420$).
 - **Top Negative Correlate:** `killPlace` ($r = -0.719$), representing inverse kill rank.
+- **Post-Match Feature Limitation:** `killPlace`, `damageDealt`, and `walkDistance` are post-match accumulated metrics. In particular, `killPlace` is a relative ranking calculated across all players after the match concludes; it cannot be known prior to or during early gameplay.
 - **Inactive Ranking Columns:** `rankPoints` ($r = 0.013$), `killPoints` ($r = 0.013$), `winPoints` ($r = 0.007$) exhibit zero correlation and were pruned.
 
 ---
@@ -80,8 +90,8 @@ The primary objective of this DataMites Capstone Project (**PRCP-1012-GameWinner
 
 ### Preprocessing Architecture
 1. **Missing Value Treatment:** Removed the single record with `winPlacePerc = NaN` at index 2744604. This was mathematically caused by a solo match with $\text{maxPlace}=1$, producing an impossible $0/0$ division in the PUBG placement formula.
-2. **Cheat Excision:** Filtered 921 confirmed invalid records violating game physics.
-3. **Match-Aware Representative Sampling:** Extracted 1,000 complete matches (~92,000 records) to preserve memory stability while maintaining 100% intra-match distribution fidelity.
+2. **Anomalous Record Filtering:** Filtered 921 non-physical records violating gameplay constraints.
+3. **Match-Aware Representative Sampling:** Extracted 1,000 complete matches (~93,000 records) to preserve memory stability while maintaining 100% intra-match distribution fidelity.
 4. **Categorical Encoding:** One-hot encoded macro game modes (`Solo`, `Duo`, `Squad`, `Custom`).
 5. **Feature Pruning:** Dropped non-predictive identifiers (`Id`, `groupId`, `matchId`) and inactive ranking columns (`rankPoints`, `killPoints`, `winPoints`).
 6. **Feature Scaling:** Applied `StandardScaler` inside Scikit-Learn pipelines for linear models.
@@ -111,28 +121,31 @@ All models were evaluated on out-of-sample test matches across four standard met
 
 | Model | Test MAE | Test RMSE | Test MSE | Test R² | Train MAE | Train R² | Fit Time (s) | Overfitting Check ($\Delta$ MAE) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **XGBoost Regressor** | **0.0546** | 0.0765 | 0.0059 | 0.9383 | 0.0471 | 0.9568 | 1.75s | Good Generalization ($\Delta=0.0075$) |
-| **Tuned HistGradientBoosting** *(Champion)* | **0.0547** | **0.0763** | **0.0058** | **0.9386** | 0.0411 | 0.9675 | 56.84s | Optimal Accuracy & Balance ($\Delta=0.0136$) |
+| **XGBoost Regressor** | **0.0546** | 0.0765 | 0.0059 | 0.9383 | 0.0471 | 0.9568 | 1.75s | Lowest Test MAE ($\Delta=0.0075$) |
+| **Tuned HistGradientBoosting** *(Champion)* | **0.0547** | **0.0763** | **0.0058** | **0.9386** | 0.0411 | 0.9675 | 56.84s | Lowest Test RMSE & Highest R² ($\Delta=0.0136$) |
 | **HistGradientBoosting (Default)** | 0.0554 | 0.0766 | 0.0059 | 0.9381 | 0.0490 | 0.9535 | 1.59s | High Scalability ($\Delta=0.0064$) |
 | **Gradient Boosting Regressor** | 0.0556 | 0.0774 | 0.0060 | 0.9369 | 0.0502 | 0.9511 | 63.12s | High Accuracy ($\Delta=0.0054$) |
 | **Random Forest Regressor** | 0.0587 | 0.0829 | 0.0069 | 0.9275 | 0.0308 | 0.9804 | 12.36s | Slight Variance ($\Delta=0.0279$) |
 | **Decision Tree Regressor** | 0.0678 | 0.0967 | 0.0093 | 0.9015 | 0.0482 | 0.9495 | 1.13s | Non-linear Thresholds ($\Delta=0.0196$) |
 | **Linear Regression (OLS)** | 0.0796 | 0.1068 | 0.0114 | 0.8799 | 0.0798 | 0.8788 | 0.14s | Zero Overfitting ($\Delta=-0.0002$) |
 | **Ridge Regression (L2)** | 0.0796 | 0.1068 | 0.0114 | 0.8799 | 0.0798 | 0.8788 | 0.09s | Zero Overfitting ($\Delta=-0.0002$) |
-| **Dummy Regressor (Baseline)** | 0.2688 | 0.3081 | 0.0949 | -0.0001 | 0.2671 | 0.0000 | 0.00s | Error Floor Floor Benchmark |
+| **Dummy Regressor (Baseline)** | 0.2688 | 0.3081 | 0.0949 | -0.0001 | 0.2671 | 0.0000 | 0.00s | Baseline Error Floor |
 
-### Champion Model Selection & Technical Justification
-**Tuned HistGradientBoosting Regressor** is selected as the champion model:
-1. **Highest Predictive Accuracy:** Achieves an extraordinary Test MAE of **0.0547**, Test RMSE of **0.0763**, and explains **93.86%** of total placement variance ($R^2 = 0.9386$).
-2. **Computational Speed:** Uses integer-binned histograms for split point evaluation, training over $40\times$ faster than standard Gradient Boosting.
-3. **Absence of Overfitting:** The train-to-test MAE gap is narrow ($\Delta = 0.0136$), demonstrating exceptional generalization across out-of-sample matches.
-4. **Residual Quality:** Residual errors are normally distributed around $\mu = 0.00$ with homoscedastic dispersion across the entire prediction range.
+### Model Selection Nuance & Champion Justification
+The empirical results reveal a clear statistical trade-off between the two top-performing gradient boosting models:
+- **XGBoost Regressor** achieved the **lowest Test MAE across all models (0.0546)**, optimizing for absolute linear deviation.
+- **Tuned HistGradientBoosting Regressor** achieved the **lowest Test RMSE (0.0763)**, the lowest Test MSE (0.0058), and the **highest explained variance ($R^2 = 0.9386$)**, with a virtually identical Test MAE of 0.0547 (differing by only ~0.0001).
+
+**Tuned HistGradientBoosting Regressor** is selected as the deployable champion model for three technical reasons:
+1. **Suppression of Extreme Outlier Errors (Lowest RMSE):** In battle royale ranking, large prediction errors are significantly more damaging than minor deviations. By minimizing squared loss (RMSE: 0.0763, MSE: 0.0058), Tuned HistGradientBoosting penalizes and suppresses extreme mispredictions more effectively than any other model.
+2. **Maximum Explained Variance (Highest $R^2$):** At $R^2 = 0.9386$, it explains 93.86% of the variance in placement percentiles across out-of-sample matches.
+3. **Pure Scikit-Learn Native Deployment:** HistGradientBoosting requires zero external C++ runtime or OpenMP shared library dependencies, produces a compact serialized artifact (~1.1 MB), and delivers sub-millisecond inference latency in pure Python environments.
 
 ---
 
 ## 6. Streamlit Web Application (`app.py`)
 
-A full-featured, responsive, and production-ready **Streamlit Web Application** (`app.py`) is provided, directly powered by the exported champion model artifact (`model/best_model.pkl`).
+An interactive **Streamlit Web Application** (`app.py`) is provided, directly powered by the exported champion model artifact (`model/best_model.pkl`).
 
 ### Application Features & Navigation
 - **🏠 Home Dashboard:** Executive overview, key performance indicators (MAE: 0.0547, RMSE: 0.0763, R²: 93.86%), dataset architecture, and primary data science findings.
@@ -211,9 +224,9 @@ PRCP-1012-GameWinnerPred/
 ```
 PRCP-1012-GameWinnerPred/
 │
-├── PRCP-1012-GameWinnerPred.ipynb   # Executed Jupyter Notebook
-├── app.py                           # Full-featured Streamlit web application
-├── train_model.py                   # Model training & export script
+├── PRCP-1012-GameWinnerPred.ipynb   # Executed Jupyter Notebook (nbformat valid, all outputs present)
+├── app.py                           # Interactive Streamlit web application
+├── train_model.py                   # Standalone model training & export script
 ├── model/
 │   └── best_model.pkl               # Serialized champion model artifact & metadata (~1.1 MB)
 ├── Data/
@@ -231,7 +244,7 @@ PRCP-1012-GameWinnerPred/
 ```bash
 git init
 git add PRCP-1012-GameWinnerPred.ipynb app.py train_model.py model/best_model.pkl requirements.txt README.md .gitignore
-git commit -m "Deploy complete PUBG Game Winner Prediction capstone with Streamlit app"
+git commit -m "Audit and finalize PUBG Game Winner Prediction capstone project"
 git remote add origin https://github.com/abhayraj04/PUBG-InsightX.git
 git branch -M main
 git push -u origin main
@@ -242,11 +255,19 @@ git push -u origin main
 1. Log in to [share.streamlit.io](https://share.streamlit.io/) with your GitHub account.
 2. Select your repository: `abhayraj04/PUBG-InsightX`.
 3. Set the Main file path to `app.py`.
-4. Click **Deploy**. The application will automatically install dependencies from `requirements.txt` and load `model/best_model.pkl` seamlessly.
+4. Click **Deploy**. The application installs dependencies from `requirements.txt` and loads `model/best_model.pkl` automatically.
 
 ---
 
-## 10. Project Information & Author
+## 10. Verified Limitations & Methodological Constraints
+
+1. **Ex-Post Telemetry vs Pre-Match Probability:** The model predicts finalized placement percentile (`winPlacePerc`) based on full-match gameplay statistics. It does not provide real-time or pre-match outcome predictions because features like `killPlace`, `totalDistance`, and group aggregations are accumulated over the entire match.
+2. **Computational Sampling:** Model training and SHAP analysis were executed on a match-aware stratified sample of 1,000 complete matches (~93,000 records) to maintain memory stability on standard workstations. While intra-match distributions are 100% preserved, full-dataset fitting (4.45M rows) would require distributed frameworks such as PySpark.
+3. **Threshold Heuristics vs Anti-Cheat:** Filtering based on non-physical metrics (e.g. 0m movement with $\ge 5$ kills, $>1,000$m kill distance) successfully protects regression loss functions from distortion, but does not constitute forensic anti-cheat detection.
+
+---
+
+## 11. Project Information & Author
 
 - **Author:** Abhay Raj
 - **Project ID:** `PRCP-1012-GameWinnerPred`
