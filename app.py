@@ -1,13 +1,12 @@
 """
-app.py
-PUBG-InsightX: PUBG Game Winner Prediction - Interactive Streamlit Web Application
-Certified Data Scientist Capstone Project (PRCP-1012-GameWinnerPred)
+PUBG-InsightX: Machine Learning Placement Predictor & Telemetry Analytics
+DataMites Certified Data Scientist Capstone Project (PRCP-1012-GameWinnerPred)
 Author: Abhay Raj
 Live App: https://pubg-insightx.streamlit.app/
+GitHub: https://github.com/abhayraj04/PUBG-InsightX
 """
 
 import os
-import sys
 import time
 import joblib
 import numpy as np
@@ -17,63 +16,82 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 # -----------------------------------------------------------------------------
-# 1. Page Configuration & Premium CSS Styling
+# 1. Page Configuration & Ultra-Premium Styling
 # -----------------------------------------------------------------------------
 st.set_page_config(
     page_title="PUBG-InsightX | Placement Predictor",
-    page_icon="🎯",
+    page_icon="🎮",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom High-End Styling with Google Fonts & Tactical Gaming UI
+# Custom High-End Cyber Luxe & Obsidian Dark Theme Styling
 st.markdown("""
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 
 <style>
-    /* Global Base */
+    /* CSS Variables for Cohesive Luxury Palette */
+    :root {
+        --bg-obsidian: #070A12;
+        --card-bg: linear-gradient(135deg, rgba(17, 24, 39, 0.75) 0%, rgba(10, 15, 29, 0.88) 100%);
+        --card-border: rgba(255, 255, 255, 0.08);
+        --accent-amber: #F59E0B;
+        --accent-amber-glow: rgba(245, 158, 11, 0.28);
+        --accent-gold-gradient: linear-gradient(135deg, #FFFBEB 0%, #FBBF24 40%, #F59E0B 75%, #D97706 100%);
+        --accent-cyan: #38BDF8;
+        --accent-cyan-glow: rgba(56, 189, 248, 0.25);
+        --accent-emerald: #10B981;
+        --text-primary: #F8FAFC;
+        --text-secondary: #94A3B8;
+        --text-muted: #64748B;
+    }
+
+    /* Global Typography & Background */
     html, body, [class*="css"] {
-        font-family: 'Inter', sans-serif;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        color: var(--text-primary);
     }
     
-    /* Hero Title Styling */
+    .stApp {
+        background: radial-gradient(circle at 12% 18%, rgba(245, 158, 11, 0.04) 0%, transparent 45%),
+                    radial-gradient(circle at 88% 82%, rgba(56, 189, 248, 0.04) 0%, transparent 45%),
+                    #070A12 !important;
+    }
+
+    /* Hero Typography */
     .hero-title {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 2.6rem;
+        font-family: 'Outfit', sans-serif;
+        font-size: 2.85rem;
         font-weight: 900;
-        letter-spacing: 0.05em;
-        background: linear-gradient(90deg, #F1A80A 0%, #FFD700 50%, #FFA500 100%);
+        letter-spacing: -0.02em;
+        background: var(--accent-gold-gradient);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        margin-bottom: 2px;
-        text-shadow: 0 0 25px rgba(241, 168, 10, 0.25);
+        margin-bottom: 4px;
+        line-height: 1.15;
+        text-shadow: 0 0 35px rgba(245, 158, 11, 0.25);
     }
     .hero-subtitle {
-        font-family: 'Rajdhani', sans-serif;
-        font-size: 1.25rem;
-        font-weight: 600;
-        color: #94A3B8;
-        letter-spacing: 0.08em;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.15rem;
+        font-weight: 500;
+        color: var(--text-secondary);
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        margin-bottom: 24px;
+        margin-bottom: 22px;
     }
-    
-    /* Glassmorphism Metric Cards */
-    .metric-container {
-        display: flex;
-        gap: 15px;
-        margin-bottom: 25px;
-    }
+
+    /* Premium Glassmorphic Cards */
     .metric-card {
-        background: linear-gradient(135deg, rgba(26, 32, 44, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
-        border: 1px solid rgba(241, 168, 10, 0.2);
-        border-radius: 14px;
-        padding: 20px 16px;
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 16px;
+        padding: 22px 18px;
         text-align: center;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
-        backdrop-filter: blur(12px);
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        backdrop-filter: blur(16px);
         transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
         position: relative;
         overflow: hidden;
@@ -81,102 +99,163 @@ st.markdown("""
     .metric-card::before {
         content: '';
         position: absolute;
-        top: 0; left: 0; right: 0; height: 3px;
-        background: linear-gradient(90deg, transparent, #F1A80A, transparent);
+        top: 0; left: 0; right: 0; height: 2px;
+        background: linear-gradient(90deg, transparent, var(--accent-amber), transparent);
     }
     .metric-card:hover {
         transform: translateY(-4px);
-        border-color: #F1A80A;
-        box-shadow: 0 15px 30px -5px rgba(241, 168, 10, 0.2);
+        border-color: rgba(245, 158, 11, 0.4);
+        box-shadow: 0 16px 35px -5px rgba(0, 0, 0, 0.7), 0 0 20px var(--accent-amber-glow);
     }
     .metric-value {
-        font-family: 'Orbitron', sans-serif;
-        font-size: 2.1rem;
+        font-family: 'Outfit', sans-serif;
+        font-size: 2.3rem;
         font-weight: 800;
-        color: #F1A80A;
+        color: #FBBF24;
         line-height: 1.1;
+        letter-spacing: -0.02em;
     }
     .metric-label {
-        font-family: 'Rajdhani', sans-serif;
-        font-size: 0.9rem;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.88rem;
         font-weight: 600;
-        color: #94A3B8;
+        color: var(--text-secondary);
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        margin-top: 6px;
+        margin-top: 8px;
     }
-    
+
     /* Badges & Status Pills */
     .badge-live {
-        background: linear-gradient(135deg, rgba(34, 197, 94, 0.15) 0%, rgba(22, 101, 52, 0.25) 100%);
-        color: #4ADE80;
-        border: 1px solid rgba(74, 222, 128, 0.4);
-        padding: 6px 14px;
-        border-radius: 20px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.25) 100%);
+        color: #34D399;
+        border: 1px solid rgba(52, 211, 153, 0.4);
+        padding: 7px 16px;
+        border-radius: 30px;
         font-size: 0.82rem;
         font-weight: 700;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        box-shadow: 0 0 15px rgba(34, 197, 94, 0.2);
+        gap: 8px;
+        box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
+        transition: all 0.25s ease;
+    }
+    .badge-live:hover {
+        box-shadow: 0 0 25px rgba(16, 185, 129, 0.35);
+        transform: translateY(-1px);
     }
     .badge-github {
-        background: linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%);
-        color: #E2E8F0;
-        border: 1px solid rgba(148, 163, 184, 0.3);
-        padding: 6px 14px;
-        border-radius: 20px;
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.85) 100%);
+        color: #F8FAFC;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        padding: 7px 16px;
+        border-radius: 30px;
         font-size: 0.82rem;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         text-decoration: none;
+        transition: all 0.25s ease;
     }
     .badge-github:hover {
-        border-color: #F1A80A;
-        color: #F1A80A;
+        border-color: var(--accent-amber);
+        color: var(--accent-amber);
+        box-shadow: 0 0 20px var(--accent-amber-glow);
+        transform: translateY(-1px);
     }
-    
-    /* Section Content Card */
+
+    /* Content Cards & Tactical Callouts */
     .content-box {
-        background: linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.7) 100%);
-        border: 1px solid rgba(148, 163, 184, 0.15);
-        border-radius: 12px;
-        padding: 22px;
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 14px;
+        padding: 24px;
         margin-bottom: 20px;
-        backdrop-filter: blur(8px);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(12px);
     }
     
-    /* Highlight Winner Banner */
-    .winner-banner {
-        background: linear-gradient(135deg, rgba(241, 168, 10, 0.15) 0%, rgba(217, 119, 6, 0.25) 100%);
-        border: 1px solid #F1A80A;
-        border-radius: 12px;
-        padding: 20px;
+    .disclaimer-box {
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.5) 0%, rgba(15, 23, 42, 0.7) 100%);
+        border-left: 3px solid var(--accent-amber);
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 0 12px 12px 0;
+        padding: 16px 20px;
         margin-top: 15px;
         margin-bottom: 20px;
-        box-shadow: 0 0 25px rgba(241, 168, 10, 0.2);
+        font-size: 0.92rem;
+        line-height: 1.55;
     }
-    
-    /* Form Section Header */
+
+    /* Section Subheadings */
     .form-section-title {
-        font-family: 'Rajdhani', sans-serif;
-        font-size: 1.15rem;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.05rem;
         font-weight: 700;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        color: #F1A80A;
-        border-bottom: 1px solid rgba(241, 168, 10, 0.25);
-        padding-bottom: 6px;
-        margin-top: 14px;
-        margin-bottom: 12px;
+        color: #FBBF24;
+        border-bottom: 1px solid rgba(245, 158, 11, 0.2);
+        padding-bottom: 8px;
+        margin-top: 18px;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
-    
-    /* Sidebar polish */
+
+    /* Native Streamlit Button Customization */
+    div.stButton > button, div.stDownloadButton > button {
+        background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
+        color: #070A12 !important;
+        font-family: 'Space Grotesk', sans-serif !important;
+        font-weight: 700 !important;
+        font-size: 0.95rem !important;
+        letter-spacing: 0.04em !important;
+        border: none !important;
+        border-radius: 10px !important;
+        padding: 0.65rem 1.4rem !important;
+        box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35) !important;
+        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    div.stButton > button:hover, div.stDownloadButton > button:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 8px 25px rgba(245, 158, 11, 0.55) !important;
+        color: #000000 !important;
+    }
+
+    /* Streamlit Tabs Styling */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background-color: rgba(15, 23, 42, 0.6);
+        padding: 6px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px;
+        padding: 8px 18px;
+        color: var(--text-secondary);
+        font-weight: 600;
+        font-size: 0.9rem;
+        border: none !important;
+    }
+    .stTabs [aria-selected="true"] {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.25) 100%) !important;
+        color: #FBBF24 !important;
+        border: 1px solid rgba(245, 158, 11, 0.3) !important;
+    }
+
+    /* Sidebar Refinement */
     [data-testid="stSidebar"] {
-        background-color: #0B0F17;
-        border-right: 1px solid rgba(148, 163, 184, 0.1);
+        background-color: #050811 !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+    }
+    [data-testid="stSidebar"] hr {
+        border-color: rgba(255, 255, 255, 0.08) !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -331,19 +410,28 @@ def process_batch_dataframe(df_raw, feature_cols):
     df['matchType_Squad'] = (df['macroMatchType'] == 'Squad').astype(int)
     
     for col in feature_cols:
-        if col not in df:
+        if col not in df.columns:
             df[col] = 0.0
             
     return df[feature_cols]
+
+def assign_tier(p):
+    if p >= 0.95: return 'Top 5% Champion'
+    if p >= 0.80: return 'Top 20% Elite'
+    if p >= 0.50: return 'Top 50% Competitive'
+    if p >= 0.20: return 'Lower 50% Casual'
+    return 'Bottom 20% Hot-Drop'
 
 # -----------------------------------------------------------------------------
 # 4. Sidebar Navigation
 # -----------------------------------------------------------------------------
 with st.sidebar:
-    st.image("https://upload.wikimedia.org/wikipedia/en/thumb/9/9f/PlayerUnknown%27s_Battlegrounds_Mobile_logo.png/250px-PlayerUnknown%27s_Battlegrounds_Mobile_logo.png", width=140)
-    st.markdown("### Navigation Menu")
+    st.markdown("<div style='font-family:Outfit; font-size:1.45rem; font-weight:800; color:#FBBF24; letter-spacing:-0.01em;'>🎮 PUBG-INSIGHTX</div>", unsafe_allow_html=True)
+    st.caption("Competitive Telemetry & Placement Intelligence")
+    st.markdown("---")
+    
     page = st.radio(
-        "Select Portal View:",
+        "Navigation",
         [
             "🏠 Home Dashboard",
             "🎯 Single Prediction",
@@ -353,27 +441,32 @@ with st.sidebar:
         ]
     )
     st.markdown("---")
-    st.markdown("### Live Deployment")
+    st.markdown("### Deployment Status")
     st.markdown("""
-    <div style='margin-bottom:8px;'>
+    <div style='margin-bottom:10px;'>
         <a href='https://pubg-insightx.streamlit.app/' target='_blank' style='text-decoration:none;'>
             <span class='badge-live'>● LIVE ON CLOUD</span>
         </a>
     </div>
     """, unsafe_allow_html=True)
-    st.caption("🌐 **URL:** `pubg-insightx.streamlit.app`")
+    st.caption("🌐 `pubg-insightx.streamlit.app`")
     
     if artifact is not None:
-        st.caption(f"**Champion:** {artifact['model_name']}")
-        st.caption(f"**Features:** {len(artifact['feature_names'])} columns")
-        st.caption(f"**Test MAE:** {artifact['metrics']['test_mae']:.4f} | **R²:** {artifact['metrics']['test_r2']:.4f}")
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.markdown("""
+        <div style='background:rgba(15,23,42,0.65); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:12px; font-size:0.82rem;'>
+            <div style='color:#94A3B8; text-transform:uppercase; font-size:0.75rem; font-weight:700;'>Selected Model</div>
+            <div style='color:#FBBF24; font-weight:700; margin-top:2px;'>Tuned HistGradientBoosting</div>
+            <div style='color:#64748B; margin-top:4px;'>Test MAE: <b style='color:#F8FAFC;'>0.0547</b> • R²: <b style='color:#F8FAFC;'>0.9386</b></div>
+        </div>
+        """, unsafe_allow_html=True)
     else:
         st.error("Model artifact missing! Run `python train_model.py`.")
         
     st.markdown("---")
     st.caption("DataMites™ Certified Data Scientist")
     st.caption("Author: **Abhay Raj**")
-    st.caption("[GitHub: PUBG-InsightX](https://github.com/abhayraj04/PUBG-InsightX)")
+    st.caption("[GitHub Repository](https://github.com/abhayraj04/PUBG-InsightX)")
 
 # -----------------------------------------------------------------------------
 # 5. Page Views
@@ -387,7 +480,7 @@ if page == "🏠 Home Dashboard":
     st.markdown("<div class='hero-subtitle'>Machine Learning Placement Predictor & Telemetry Analytics</div>", unsafe_allow_html=True)
     
     st.markdown("""
-    <div style='margin-bottom:20px; display:flex; gap:10px;'>
+    <div style='margin-bottom:24px; display:flex; gap:12px;'>
         <a href='https://pubg-insightx.streamlit.app/' target='_blank' style='text-decoration:none;'>
             <span class='badge-live'>🚀 Live Cloud App</span>
         </a>
@@ -436,13 +529,13 @@ if page == "🏠 Home Dashboard":
         st.write(
             """
             In **PlayerUnknown's Battlegrounds (PUBG)**, up to 100 players compete across dynamic terrain to survive as the final squad alive. 
-            **PUBG-InsightX** predicts a player's final placement percentile (`winPlacePerc` $\\in [0.0, 1.0]$) 
-            using comprehensive in-match telemetry across mobility, weapon efficiency, recovery item economy, and squad dynamics.
+            **PUBG-InsightX** evaluates completed in-match telemetry to estimate a player's final placement percentile (`winPlacePerc` $\\in [0.0, 1.0]$) 
+            using comprehensive features across spatial mobility, weapon efficiency, recovery item economy, and squad dynamics.
             """
         )
         st.markdown("""
         <div class='disclaimer-box'>
-            <b>⚠️ Methodological Principle: Post-Match Placement vs. Pre-Match Betting</b><br>
+            <b style='color:#FBBF24;'>⚠️ Methodological Note: Post-Match Placement vs. Pre-Match Betting</b><br>
             The target variable <code>winPlacePerc</code> represents the final placement percentile achieved at match completion. 
             This application provides a post-match placement regression system based on completed game telemetry, rather than a pre-match betting odds forecasting system.
         </div>
@@ -548,13 +641,13 @@ elif page == "🎯 Single Prediction":
             damage_dealt = st.number_input("Damage Dealt", min_value=0.0, max_value=5000.0, value=d_damage, step=10.0)
             longest_kill = st.number_input("Longest Kill (m)", min_value=0.0, max_value=1000.0, value=d_longest, step=5.0)
         with col6:
-            headshot_kills = st.number_input("Headshot Kills", min_value=0, max_value=30, value=d_headshots, step=1)
-            kill_streaks = st.number_input("Kill Streaks", min_value=0, max_value=10, value=1 if d_kills > 0 else 0, step=1)
+            headshot_kills = st.number_input("Headshot Kills", min_value=0, max_value=50, value=d_headshots, step=1)
+            dbnos = st.number_input("Knocks (DBNOs)", min_value=0, max_value=50, value=d_dbnos, step=1)
         with col7:
-            dbnos = st.number_input("DBNOs (Knockdowns)", min_value=0, max_value=30, value=d_dbnos, step=1)
-            weapons_acquired = st.number_input("Weapons Acquired", min_value=0, max_value=50, value=d_weapons, step=1)
-            
-        st.markdown("<div class='form-section-title'>💊 3. Recovery Items & Squad Support</div>", unsafe_allow_html=True)
+            weapons_acquired = st.number_input("Weapons Picked Up", min_value=0, max_value=50, value=d_weapons, step=1)
+            kill_streaks = st.number_input("Kill Streaks", min_value=0, max_value=20, value=1, step=1)
+
+        st.markdown("<div class='form-section-title'>💊 3. Recovery Items & Support Dynamics</div>", unsafe_allow_html=True)
         col8, col9, col10, col11 = st.columns(4)
         with col8:
             boosts = st.number_input("Boosts Consumed", min_value=0, max_value=30, value=d_boosts, step=1)
@@ -563,50 +656,34 @@ elif page == "🎯 Single Prediction":
         with col10:
             assists = st.number_input("Assists", min_value=0, max_value=20, value=d_assists, step=1)
         with col11:
-            revives = st.number_input("Revives", min_value=0, max_value=20, value=d_revives, step=1)
-            
-        st.markdown("<div class='form-section-title'>🗺️ 4. Match Context & Game Mode</div>", unsafe_allow_html=True)
-        col12, col13, col14, col15 = st.columns(4)
+            revives = st.number_input("Revives Performed", min_value=0, max_value=20, value=d_revives, step=1)
+
+        st.markdown("<div class='form-section-title'>🌐 4. Match Context & Squad Dynamics</div>", unsafe_allow_html=True)
+        col12, col13, col14 = st.columns(3)
         with col12:
-            mode_options = ["squad-fpp", "duo-fpp", "solo-fpp", "squad", "duo", "solo", "custom/event"]
-            mode_idx = mode_options.index(d_mode) if d_mode in mode_options else 0
-            match_type = st.selectbox("Match Type", mode_options, index=mode_idx)
+            match_type = st.selectbox("Match Mode", ["squad-fpp", "squad", "duo-fpp", "duo", "solo-fpp", "solo"], index=0)
+            players_joined = st.slider("Players Joined Lobby", min_value=50, max_value=100, value=96)
         with col13:
-            match_duration = st.number_input("Match Duration (s)", min_value=300, max_value=3000, value=1420, step=20)
+            max_place = st.number_input("Max Placement Rank in Lobby", min_value=2, max_value=100, value=28)
+            num_groups = st.number_input("Number of Groups/Squads", min_value=2, max_value=100, value=26)
         with col14:
-            max_place = st.number_input("Max Place (Lobby Capacity)", min_value=2, max_value=100, value=28, step=1)
-        with col15:
-            players_joined = st.number_input("Players in Lobby", min_value=10, max_value=100, value=96, step=1)
+            squad_option = st.radio("Team Telemetry Estimation:", ["Auto-Estimate from Player Performance", "Enter Custom Squad Telemetry"], index=0)
+            
+        custom_group_max_walk = None
+        custom_group_mean_dist = None
+        custom_group_mean_kills = None
+        
+        if squad_option == "Enter Custom Squad Telemetry":
+            sc1, sc2, sc3 = st.columns(3)
+            with sc1:
+                custom_group_max_walk = st.number_input("Squad Max Walk Distance (m)", value=walk_distance * 1.25)
+            with sc2:
+                custom_group_mean_dist = st.number_input("Squad Mean Total Distance (m)", value=(walk_distance + ride_distance) * 1.1)
+            with sc3:
+                custom_group_mean_kills = st.number_input("Squad Mean Kills", value=float(kills))
 
-        st.markdown("<div class='form-section-title'>👥 5. Squad Telemetry Context</div>", unsafe_allow_html=True)
-        with st.expander("Team Telemetry Estimation Settings (Click to expand)", expanded=False):
-            st.caption(
-                "Because PUBG awards placement at the team level, group features heavily influence placement. "
-                "Select how to handle team context:"
-            )
-            team_mode = st.radio(
-                "Team Context Mode:",
-                [
-                    "Auto-Estimate from Player Stats (Assumes team performed proportionally)",
-                    "Specify Custom Team Statistics (Advanced)"
-                ],
-                index=0
-            )
-            if team_mode == "Specify Custom Team Statistics (Advanced)":
-                tc1, tc2, tc3 = st.columns(3)
-                with tc1:
-                    custom_group_max_walk = st.number_input("Team Max Walk Distance (m)", min_value=0.0, value=walk_distance * 1.1)
-                with tc2:
-                    custom_group_mean_dist = st.number_input("Team Mean Total Distance (m)", min_value=0.0, value=(walk_distance + ride_distance) * 0.9)
-                with tc3:
-                    custom_group_mean_kills = st.number_input("Team Mean Kills", min_value=0.0, value=float(kills))
-            else:
-                custom_group_max_walk = None
-                custom_group_mean_dist = None
-                custom_group_mean_kills = None
-
-        submit_btn = st.form_submit_button("🚀 CALCULATE PLACEMENT PERCENTILE", use_container_width=True)
-
+        submit_btn = st.form_submit_button("⚡ CALCULATE PLACEMENT PERCENTILE")
+        
     if submit_btn:
         input_data = {
             'assists': assists,
@@ -616,12 +693,14 @@ elif page == "🎯 Single Prediction":
             'headshotKills': headshot_kills,
             'heals': heals,
             'killPlace': kill_place,
+            'killPoints': 0,
             'kills': kills,
             'killStreaks': kill_streaks,
             'longestKill': longest_kill,
-            'matchDuration': match_duration,
+            'matchDuration': 1400,
             'maxPlace': max_place,
-            'numGroups': max_place - 1,
+            'numGroups': num_groups,
+            'rankPoints': 0,
             'revives': revives,
             'rideDistance': ride_distance,
             'roadKills': 0,
@@ -646,38 +725,48 @@ elif page == "🎯 Single Prediction":
         res_col1, res_col2 = st.columns([2, 3])
         with res_col1:
             st.markdown(f"""
-            <div class='metric-card' style='text-align:left; border-color:#F1A80A;'>
+            <div class='metric-card' style='text-align:left; border-color:rgba(245, 158, 11, 0.5);'>
                 <div class='metric-label'>Predicted Placement Percentile</div>
-                <div class='metric-value' style='font-size:2.8rem;'>{pred_value*100:.1f}%</div>
-                <div style='color:#94A3B8; font-size:0.88rem; margin-top:4px;'>winPlacePerc: <b>{pred_value:.4f}</b> (± 0.0547 error bound)</div>
+                <div class='metric-value' style='font-size:2.9rem;'>{pred_value*100:.1f}%</div>
+                <div style='color:#94A3B8; font-size:0.88rem; margin-top:6px;'>winPlacePerc: <b style='color:#F8FAFC;'>{pred_value:.4f}</b> (± 0.0547 error bound)</div>
             </div>
             """, unsafe_allow_html=True)
             
             if pred_value >= 0.95:
                 tier = "🥇 CHICKEN DINNER TIER (TOP 5%)"
-                tier_color = "#FFD700"
+                tier_color = "#F59E0B"
+                tier_bg = "rgba(245, 158, 11, 0.12)"
+                tier_border = "rgba(245, 158, 11, 0.4)"
             elif pred_value >= 0.80:
                 tier = "🥈 ELITE PODIUM TIER (TOP 20%)"
                 tier_color = "#38BDF8"
+                tier_bg = "rgba(56, 189, 248, 0.12)"
+                tier_border = "rgba(56, 189, 248, 0.4)"
             elif pred_value >= 0.50:
                 tier = "🥉 COMPETITIVE MID TIER (UPPER 50%)"
-                tier_color = "#4ADE80"
+                tier_color = "#34D399"
+                tier_bg = "rgba(52, 211, 153, 0.12)"
+                tier_border = "rgba(52, 211, 153, 0.4)"
             elif pred_value >= 0.20:
                 tier = "⚠️ EARLY CASUALTY (LOWER 50%)"
                 tier_color = "#FB923C"
+                tier_bg = "rgba(251, 146, 60, 0.12)"
+                tier_border = "rgba(251, 146, 60, 0.4)"
             else:
                 tier = "💀 HOT-DROP ELIMINATION (BOTTOM 20%)"
-                tier_color = "#F87171"
+                tier_color = "#F43F5E"
+                tier_bg = "rgba(244, 63, 94, 0.12)"
+                tier_border = "rgba(244, 63, 94, 0.4)"
                 
             theoretical_place = max(1, int(round(max_place - (pred_value * (max_place - 1)))))
             
             st.markdown(f"""
-            <div class='content-box' style='margin-top:15px;'>
-                <div style='color:#94A3B8; font-size:0.85rem; text-transform:uppercase;'>Placement Category</div>
-                <div style='color:{tier_color}; font-weight:800; font-size:1.15rem; font-family:Orbitron;'>{tier}</div>
-                <hr style='border-color:rgba(148,163,184,0.15); margin:10px 0;'>
-                <div style='font-size:0.92rem;'>Estimated Finish Rank: <b style='color:#F1A80A;'>#{theoretical_place}</b> out of <b>{max_place}</b> squads</div>
-                <div style='font-size:0.82rem; color:#64748B; margin-top:4px;'>Confidence Range: {max(0.0, pred_value-0.0547):.4f} to {min(1.0, pred_value+0.0547):.4f}</div>
+            <div class='content-box' style='margin-top:16px; background:{tier_bg}; border-color:{tier_border};'>
+                <div style='color:#94A3B8; font-size:0.82rem; text-transform:uppercase; letter-spacing:0.06em;'>Placement Category</div>
+                <div style='color:{tier_color}; font-weight:800; font-size:1.18rem; font-family:Outfit; margin-top:2px;'>{tier}</div>
+                <hr style='border-color:rgba(255,255,255,0.08); margin:12px 0;'>
+                <div style='font-size:0.94rem;'>Estimated Finish Rank: <b style='color:#FBBF24;'>#{theoretical_place}</b> out of <b>{max_place}</b> squads</div>
+                <div style='font-size:0.84rem; color:#94A3B8; margin-top:4px;'>Expected Interval: <b style='color:#F8FAFC;'>{max(0.0, pred_value-0.0547):.4f}</b> to <b style='color:#F8FAFC;'>{min(1.0, pred_value+0.0547):.4f}</b></div>
             </div>
             """, unsafe_allow_html=True)
             
@@ -686,18 +775,18 @@ elif page == "🎯 Single Prediction":
                 mode="gauge+number",
                 value=pred_value * 100,
                 domain={'x': [0, 1], 'y': [0, 1]},
-                title={'text': "PLACEMENT PERCENTILE GAUGE", 'font': {'size': 16, 'color': '#F1A80A', 'family': 'Orbitron'}},
+                title={'text': "PLACEMENT PERCENTILE GAUGE", 'font': {'size': 15, 'color': '#FBBF24', 'family': 'Space Grotesk'}},
                 gauge={
-                    'axis': {'range': [0, 100], 'tickwidth': 1, 'tickcolor': "#475569"},
-                    'bar': {'color': "#F1A80A", 'thickness': 0.3},
-                    'bgcolor': "#0B0F17",
-                    'borderwidth': 2,
-                    'bordercolor': "#334155",
+                    'axis': {'range': [0, 100], 'tickwidth': 1, 'tickcolor': "#475569", 'tickfont': {'color': '#94A3B8'}},
+                    'bar': {'color': "#F59E0B", 'thickness': 0.28},
+                    'bgcolor': "rgba(15, 23, 42, 0.7)",
+                    'borderwidth': 1,
+                    'bordercolor': "rgba(255, 255, 255, 0.1)",
                     'steps': [
-                        {'range': [0, 20], 'color': '#1F1618'},
-                        {'range': [20, 50], 'color': '#211E16'},
-                        {'range': [50, 80], 'color': '#142127'},
-                        {'range': [80, 100], 'color': '#13261C'}
+                        {'range': [0, 20], 'color': 'rgba(244, 63, 94, 0.25)'},
+                        {'range': [20, 50], 'color': 'rgba(251, 146, 60, 0.25)'},
+                        {'range': [50, 80], 'color': 'rgba(52, 211, 153, 0.25)'},
+                        {'range': [80, 100], 'color': 'rgba(245, 158, 11, 0.35)'}
                     ],
                     'threshold': {
                         'line': {'color': "#FFFFFF", 'width': 3},
@@ -706,7 +795,7 @@ elif page == "🎯 Single Prediction":
                     }
                 }
             ))
-            fig.update_layout(height=260, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)')
+            fig.update_layout(height=265, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)', font={'color': '#F8FAFC'})
             st.plotly_chart(fig, use_container_width=True)
             
         st.markdown("#### 🕸️ Player Performance Radar Profile")
@@ -725,18 +814,20 @@ elif page == "🎯 Single Prediction":
         fig_radar = go.Figure()
         fig_radar.add_trace(go.Scatterpolar(
             r=player_values, theta=categories, fill='toself',
-            name='Current Player', line_color='#F1A80A', fillcolor='rgba(241, 168, 10, 0.35)'
+            name='Current Player', line_color='#F59E0B', fillcolor='rgba(245, 158, 11, 0.25)'
         ))
         fig_radar.add_trace(go.Scatterpolar(
             r=benchmark_values, theta=categories, fill='toself',
-            name='Lobby Average', line_color='#38BDF8', fillcolor='rgba(56, 189, 248, 0.15)'
+            name='Lobby Average', line_color='#38BDF8', fillcolor='rgba(56, 189, 248, 0.12)'
         ))
         fig_radar.update_layout(
             polar=dict(
-                radialaxis=dict(visible=True, range=[0, 100], tickfont=dict(color='#64748B')),
-                bgcolor='#0F172A'
+                radialaxis=dict(visible=True, range=[0, 100], tickfont=dict(color='#64748B'), gridcolor='rgba(255, 255, 255, 0.08)'),
+                angularaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)'),
+                bgcolor='rgba(15, 23, 42, 0.6)'
             ),
             showlegend=True,
+            legend=dict(font=dict(color='#F8FAFC')),
             height=380,
             margin=dict(l=40, r=40, t=20, b=20),
             paper_bgcolor='rgba(0,0,0,0)'
@@ -798,76 +889,83 @@ elif page == "📁 Batch CSV Prediction":
             with st.expander("Preview Uploaded Raw Telemetry (Top 5 Rows)", expanded=False):
                 st.dataframe(df_upload.head(5), use_container_width=True)
                 
-            if st.button("🚀 EXECUTE BATCH PREDICTION PIPELINE", use_container_width=True):
-                with st.spinner("Processing 39-feature pipeline & scoring records..."):
-                    t0 = time.time()
-                    X_batch = process_batch_dataframe(df_upload, artifact['feature_names'])
-                    
-                    model = artifact['model']
-                    preds = np.clip(model.predict(X_batch), 0.0, 1.0)
-                    duration = time.time() - t0
-                    
-                    df_results = df_upload.copy()
-                    df_results['Predicted_winPlacePerc'] = preds.round(4)
-                    
-                    def assign_tier(p):
-                        if p >= 0.95: return 'Top 5% Champion'
-                        elif p >= 0.80: return 'Top 20% Elite'
-                        elif p >= 0.50: return 'Upper Mid Tier'
-                        elif p >= 0.20: return 'Lower Mid Tier'
-                        else: return 'Bottom 20%'
-                    df_results['Placement_Tier'] = df_results['Predicted_winPlacePerc'].apply(assign_tier)
-                    
-                st.success(f"Batch prediction complete in **{duration:.2f} seconds** ({len(preds)/duration:.0f} records/sec)!")
+            with st.spinner("Executing 39-feature transformation and model inference..."):
+                t_infer_start = time.time()
+                X_batch = process_batch_dataframe(df_upload, artifact['feature_names'])
+                model = artifact['model']
+                preds = np.clip(model.predict(X_batch), 0.0, 1.0)
+                infer_duration = time.time() - t_infer_start
                 
-                c1, c2, c3, c4 = st.columns(4)
-                c1.metric("Total Records Scored", f"{len(preds):,}")
-                c2.metric("Mean Predicted Percentile", f"{preds.mean():.4f}")
-                c3.metric("Top 5% Champions", f"{(preds >= 0.95).sum():,}")
-                c4.metric("Early Casualties (<0.20)", f"{(preds < 0.20).sum():,}")
-                
-                vcol1, vcol2 = st.columns(2)
-                with vcol1:
-                    fig_hist = px.histogram(
-                        df_results, x='Predicted_winPlacePerc', nbins=30,
-                        title="Predicted Placement Percentile Distribution",
-                        color_discrete_sequence=['#F1A80A'], marginal='box'
-                    )
-                    fig_hist.update_layout(height=350, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)')
-                    st.plotly_chart(fig_hist, use_container_width=True)
-                    
-                with vcol2:
-                    if 'walkDistance' in df_results.columns:
-                        fig_scatter = px.scatter(
-                            df_results.head(1000), x='walkDistance', y='Predicted_winPlacePerc',
-                            color='kills' if 'kills' in df_results.columns else None,
-                            title="Predicted Percentile vs. Walk Distance (Sample)",
-                            color_continuous_scale='Viridis'
-                        )
-                        fig_scatter.update_layout(height=350, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)')
-                        st.plotly_chart(fig_scatter, use_container_width=True)
-                
-                st.markdown("### 📋 Prediction Output Data")
-                display_cols = [c for c in ['Id', 'groupId', 'matchId', 'walkDistance', 'kills', 'damageDealt', 'boosts', 'Predicted_winPlacePerc', 'Placement_Tier'] if c in df_results.columns]
-                st.dataframe(df_results[display_cols].head(100), use_container_width=True)
-                
-                out_csv = df_results.to_csv(index=False).encode('utf-8')
-                st.download_button(
-                    "💾 Download Full Batch Predictions (CSV)",
-                    data=out_csv,
-                    file_name="pubg_predictions_output.csv",
-                    mime="text/csv",
-                    use_container_width=True
+            df_results = df_upload.copy()
+            df_results['Predicted_winPlacePerc'] = preds.round(4)
+            df_results['Placement_Tier'] = df_results['Predicted_winPlacePerc'].apply(assign_tier)
+            
+            st.markdown("### 📊 Batch Scoring Results Summary")
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Scored Records", f"{len(preds):,}")
+            c2.metric("Median Predicted Placement", f"{np.median(preds):.4f}")
+            c3.metric("Top 5% Champions", f"{(preds >= 0.95).sum():,}")
+            c4.metric("Inference Time", f"{infer_duration:.2f}s")
+            
+            pcol1, pcol2 = st.columns(2)
+            with pcol1:
+                fig_hist = px.histogram(
+                    df_results, x='Predicted_winPlacePerc', nbins=30,
+                    title="Predicted Placement Distribution",
+                    color_discrete_sequence=['#F59E0B'],
+                    marginal="box"
                 )
+                fig_hist.update_layout(
+                    paper_bgcolor='rgba(0,0,0,0)',
+                    plot_bgcolor='rgba(15, 23, 42, 0.6)',
+                    font=dict(color='#F8FAFC'),
+                    xaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)'),
+                    yaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)')
+                )
+                st.plotly_chart(fig_hist, use_container_width=True)
                 
+            with pcol2:
+                fig_scatter = px.scatter(
+                    df_results.head(1000), x='walkDistance', y='Predicted_winPlacePerc',
+                    color='Placement_Tier',
+                    title="Walk Distance vs. Predicted Placement (Top 1,000)",
+                    color_discrete_map={
+                        'Top 5% Champion': '#F59E0B',
+                        'Top 20% Elite': '#38BDF8',
+                        'Top 50% Competitive': '#34D399',
+                        'Lower 50% Casual': '#FB923C',
+                        'Bottom 20% Hot-Drop': '#F43F5E'
+                    }
+                )
+                fig_scatter.update_layout(
+                    paper_bgcolor='rgba(0,0,0,0)',
+                    plot_bgcolor='rgba(15, 23, 42, 0.6)',
+                    font=dict(color='#F8FAFC'),
+                    xaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)'),
+                    yaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)')
+                )
+                st.plotly_chart(fig_scatter, use_container_width=True)
+                
+            st.markdown("### 📋 Prediction Results Data Table")
+            display_cols = [c for c in ['Id', 'matchId', 'walkDistance', 'killPlace', 'kills', 'damageDealt', 'boosts', 'Predicted_winPlacePerc', 'Placement_Tier'] if c in df_results.columns]
+            st.dataframe(df_results[display_cols].head(100), use_container_width=True)
+            
+            csv_result = df_results.to_csv(index=False).encode('utf-8')
+            st.download_button(
+                "💾 Download Full Scored Predictions CSV",
+                data=csv_result,
+                file_name="pubg_scored_predictions.csv",
+                mime="text/csv"
+            )
+            
         except Exception as e:
-            st.error(f"Error processing CSV file: {e}")
+            st.error(f"Error processing batch CSV: {e}")
 
 # =============================================================================
 # View 4: Model Benchmarking
 # =============================================================================
 elif page == "📊 Model Benchmarking":
-    st.markdown("<div class='hero-title'>BENCHMARK SUITE</div>", unsafe_allow_html=True)
+    st.markdown("<div class='hero-title'>MODEL BENCHMARKING</div>", unsafe_allow_html=True)
     st.markdown("<div class='hero-subtitle'>Comparative Evaluation Across 9 Machine Learning Algorithms</div>", unsafe_allow_html=True)
     
     if artifact is None:
@@ -891,10 +989,10 @@ elif page == "📊 Model Benchmarking":
     
     st.markdown("""
     <div class='disclaimer-box'>
-        <b>💡 Model Selection & Optimization Trade-off:</b><br>
-        • <b>XGBoost Regressor</b> achieves the lowest Test MAE (<b>0.0546</b>), optimizing for minimum absolute residual error.<br>
+        <b style='color:#FBBF24;'>💡 Model Selection & Optimization Trade-off:</b><br>
+        • <b>XGBoost Regressor</b> achieves the lowest Test MAE (<b>0.0546</b>), optimizing for minimum absolute linear residual error.<br>
         • <b>Tuned HistGradientBoosting</b> achieves the lowest Test RMSE (<b>0.0763</b>), lowest Test MSE (<b>0.0058</b>), and highest explained variance (<b>R² = 0.9386</b>), with a Test MAE of 0.0547.<br>
-        • <b>Selection Justification:</b> Tuned HistGradientBoosting is selected as the deployable champion model because it penalizes extreme outlier mispredictions more heavily (via lower RMSE/MSE), captures maximum placement variance, and provides pure Scikit-Learn native deployment without external C++ runtime dependencies.
+        • <b>Selection Justification:</b> Tuned HistGradientBoosting is selected as the primary deployable champion model because it penalizes extreme outlier mispredictions more heavily (via lower RMSE/MSE), captures maximum placement variance, and provides pure Scikit-Learn native deployment without external C++ runtime dependencies.
     </div>
     """, unsafe_allow_html=True)
     
@@ -907,27 +1005,48 @@ elif page == "📊 Model Benchmarking":
         fig_mae = px.bar(
             comp_df.sort_values('Test MAE'), x='Test MAE', y='Model', orientation='h',
             title="Test Mean Absolute Error Across Models (Lower is Better)",
-            color='Test MAE', color_continuous_scale='Reds_r'
+            color='Test MAE', color_continuous_scale='Oranges_r'
         )
-        fig_mae.update_layout(height=400, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)')
+        fig_mae.update_layout(
+            height=400, margin=dict(l=20, r=20, t=40, b=20),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            font=dict(color='#F8FAFC'),
+            xaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)'),
+            yaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)')
+        )
         st.plotly_chart(fig_mae, use_container_width=True)
         
     with tab2:
         fig_rmse = px.bar(
             comp_df.sort_values('Test RMSE'), x='Test RMSE', y='Model', orientation='h',
             title="Test Root Mean Squared Error Across Models (Lower is Better)",
-            color='Test RMSE', color_continuous_scale='Viridis_r'
+            color='Test RMSE', color_continuous_scale='Purples_r'
         )
-        fig_rmse.update_layout(height=400, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)')
+        fig_rmse.update_layout(
+            height=400, margin=dict(l=20, r=20, t=40, b=20),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            font=dict(color='#F8FAFC'),
+            xaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)'),
+            yaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)')
+        )
         st.plotly_chart(fig_rmse, use_container_width=True)
         
     with tab3:
         fig_r2 = px.bar(
             comp_df.sort_values('Test R²', ascending=False), x='Test R²', y='Model', orientation='h',
             title="Test R² Score Across Models (Higher is Better)",
-            color='Test R²', color_continuous_scale='Greens'
+            color='Test R²', color_continuous_scale='Teal'
         )
-        fig_r2.update_layout(height=400, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)')
+        fig_r2.update_layout(
+            height=400, margin=dict(l=20, r=20, t=40, b=20),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            font=dict(color='#F8FAFC'),
+            xaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)'),
+            yaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)')
+        )
         st.plotly_chart(fig_r2, use_container_width=True)
         
     if 'feature_importance' in artifact:
@@ -937,19 +1056,27 @@ elif page == "📊 Model Benchmarking":
         feat_df = artifact['feature_importance'].head(15)
         
         fig_feat = px.bar(
-            feat_df.sort_values('Importance'), x='Importance', y='Feature', orientation='h',
+            feat_df.sort_values('Importance', ascending=True),
+            x='Importance', y='Feature', orientation='h',
             title="Top 15 Predictive Features by Permutation Importance",
             color='Importance', color_continuous_scale='Viridis'
         )
-        fig_feat.update_layout(height=450, margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor='rgba(0,0,0,0)')
+        fig_feat.update_layout(
+            height=480, margin=dict(l=20, r=20, t=40, b=20),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(15, 23, 42, 0.6)',
+            font=dict(color='#F8FAFC'),
+            xaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)'),
+            yaxis=dict(gridcolor='rgba(255, 255, 255, 0.08)')
+        )
         st.plotly_chart(fig_feat, use_container_width=True)
 
 # =============================================================================
-# View 5: Project Architecture
+# View 5: Project Architecture & Documentation
 # =============================================================================
 elif page == "ℹ️ Project Architecture":
     st.markdown("<div class='hero-title'>PROJECT ARCHITECTURE</div>", unsafe_allow_html=True)
-    st.markdown("<div class='hero-subtitle'>Methodology, Data Engineering & Verification Protocols</div>", unsafe_allow_html=True)
+    st.markdown("<div class='hero-subtitle'>Methodology, Machine Learning Pipeline & Technical Documentation</div>", unsafe_allow_html=True)
     
     st.markdown("""
     ### 📌 Project Background & Live Deployment
