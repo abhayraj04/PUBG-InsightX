@@ -211,18 +211,16 @@ PRCP-1012-GameWinnerPred/
 ```
 PRCP-1012-GameWinnerPred/
 │
-├── PRCP-1012-GameWinnerPred.ipynb   # Master executed & validated Jupyter Notebook (2.14 MB)
+├── PRCP-1012-GameWinnerPred.ipynb   # Executed Jupyter Notebook
 ├── app.py                           # Full-featured Streamlit web application
-├── train_model.py                   # Standalone champion model training & export script
+├── train_model.py                   # Model training & export script
 ├── model/
 │   └── best_model.pkl               # Serialized champion model artifact & metadata (~1.1 MB)
 ├── Data/
-│   └── pubg.csv                     # Extracted official dataset (~659.5 MB)
+│   └── pubg.csv                     # Official dataset (~659.5 MB)
 ├── requirements.txt                 # Complete environment dependencies
 ├── README.md                        # Comprehensive project report & documentation
-├── .gitignore                       # Git ignore rules for cache and large CSVs
-├── builder_cells.py                 # Notebook cell definitions & narratives
-└── update_notebook_streamlit.py     # Reproducible notebook updater
+└── .gitignore                       # Git ignore rules for cache and large CSVs
 ```
 
 ---
@@ -242,15 +240,15 @@ git push -u origin main
 
 ### Streamlit Community Cloud Deployment
 1. Log in to [share.streamlit.io](https://share.streamlit.io/) with your GitHub account.
-2. Select your repository: `<your-username>/PRCP-1012-GameWinnerPred`.
+2. Select your repository: `abhayraj04/PUBG-InsightX`.
 3. Set the Main file path to `app.py`.
 4. Click **Deploy**. The application will automatically install dependencies from `requirements.txt` and load `model/best_model.pkl` seamlessly.
 
 ---
 
-## 10. Authors & Citation
+## 10. Project Information & Author
 
-- **Author:** Certified Data Scientist Candidate
+- **Author:** Abhay Raj
 - **Project ID:** `PRCP-1012-GameWinnerPred`
-- **Evaluation Body:** DataMites™ Institute of Data Science
-- **Standard Target:** Capstone Evaluation Grade: 90+ Score Standard
+- **Academic Body:** DataMites™ Institute of Data Science
+- **Certification Track:** Certified Data Scientist (CDS) Capstone Project
