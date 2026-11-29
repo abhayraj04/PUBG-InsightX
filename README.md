@@ -91,7 +91,7 @@ The primary objective of this DataMites Capstone Project (**PRCP-1012-GameWinner
 ### Preprocessing Architecture
 1. **Missing Value Treatment:** Removed the single record with `winPlacePerc = NaN` at index 2744604. This was mathematically caused by a solo match with $\text{maxPlace}=1$, producing an impossible $0/0$ division in the PUBG placement formula.
 2. **Anomalous Record Filtering:** Filtered 921 non-physical records violating gameplay constraints.
-3. **Match-Aware Representative Sampling:** Extracted 1,000 complete matches (~93,000 records) to preserve memory stability while maintaining 100% intra-match distribution fidelity.
+3. **Match-Aware Representative Sampling:** Extracted 1,000 complete matches (~91,900 records) to preserve memory stability while maintaining 100% intra-match distribution fidelity.
 4. **Categorical Encoding:** One-hot encoded macro game modes (`Solo`, `Duo`, `Squad`, `Custom`).
 5. **Feature Pruning:** Dropped non-predictive identifiers (`Id`, `groupId`, `matchId`) and inactive ranking columns (`rankPoints`, `killPoints`, `winPoints`).
 6. **Feature Scaling:** Applied `StandardScaler` inside Scikit-Learn pipelines for linear models.
@@ -107,11 +107,12 @@ The primary objective of this DataMites Capstone Project (**PRCP-1012-GameWinner
 - `playersJoined` = player count in match
 - `kills_norm = kills * (100 / playersJoined)`
 - `damageDealt_norm = damageDealt * (100 / playersJoined)`
-- **Group Aggregations:** `group_totalDistance_mean`, `group_max_walkDistance`, `group_kills_mean`, `group_damageDealt_mean`, `group_heals_boosts_mean`.
+- **Group Aggregations:** Grouped strictly by `['matchId', 'groupId']` (`group_totalDistance_mean`, `group_max_walkDistance`, `group_kills_mean`, `group_damageDealt_mean`, `group_heals_boosts_mean`), ensuring intra-match squad isolation and avoiding cross-match hash collisions.
 
-### Match-Aware Train/Test Split
-- Applied `GroupShuffleSplit` on `matchId` (80% train matches, 20% test matches).
-- **Confirmed Result:** $\text{Train Matches} \cap \text{Test Matches} = \emptyset$ (Strict Zero Leakage).
+### Match-Aware Train/Test Split & Leak-Free Tuning
+- Applied `GroupShuffleSplit` on `matchId` (80% train matches, 20% test matches) for final evaluation.
+  - **Confirmed Result:** $\text{Train Matches} \cap \text{Test Matches} = \emptyset$ (Strict Zero Leakage).
+- Applied `GroupKFold(n_splits=3)` with `groups=train_df['matchId']` for hyperparameter optimization, guaranteeing no match appeared in both training and validation folds.
 
 ---
 
@@ -121,25 +122,22 @@ All models were evaluated on out-of-sample test matches across four standard met
 
 | Model | Test MAE | Test RMSE | Test MSE | Test R² | Train MAE | Train R² | Fit Time (s) | Overfitting Check ($\Delta$ MAE) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **XGBoost Regressor** | **0.0546** | 0.0765 | 0.0059 | 0.9383 | 0.0471 | 0.9568 | 1.75s | Lowest Test MAE ($\Delta=0.0075$) |
-| **Tuned HistGradientBoosting** *(Champion)* | **0.0547** | **0.0763** | **0.0058** | **0.9386** | 0.0411 | 0.9675 | 56.84s | Lowest Test RMSE & Highest R² ($\Delta=0.0136$) |
-| **HistGradientBoosting (Default)** | 0.0554 | 0.0766 | 0.0059 | 0.9381 | 0.0490 | 0.9535 | 1.59s | High Scalability ($\Delta=0.0064$) |
-| **Gradient Boosting Regressor** | 0.0556 | 0.0774 | 0.0060 | 0.9369 | 0.0502 | 0.9511 | 63.12s | High Accuracy ($\Delta=0.0054$) |
-| **Random Forest Regressor** | 0.0587 | 0.0829 | 0.0069 | 0.9275 | 0.0308 | 0.9804 | 12.36s | Slight Variance ($\Delta=0.0279$) |
-| **Decision Tree Regressor** | 0.0678 | 0.0967 | 0.0093 | 0.9015 | 0.0482 | 0.9495 | 1.13s | Non-linear Thresholds ($\Delta=0.0196$) |
-| **Linear Regression (OLS)** | 0.0796 | 0.1068 | 0.0114 | 0.8799 | 0.0798 | 0.8788 | 0.14s | Zero Overfitting ($\Delta=-0.0002$) |
-| **Ridge Regression (L2)** | 0.0796 | 0.1068 | 0.0114 | 0.8799 | 0.0798 | 0.8788 | 0.09s | Zero Overfitting ($\Delta=-0.0002$) |
+| **Tuned HistGradientBoosting** *(Champion)* | **0.0545** | **0.0762** | **0.0058** | **0.9388** | 0.0440 | 0.9628 | 55.81s | **Best Across All Metrics** ($\Delta=0.0105$) |
+| **XGBoost Regressor** *(Runner-Up)* | 0.0546 | 0.0765 | 0.0059 | 0.9383 | 0.0471 | 0.9568 | 1.42s | Close Runner-Up ($\Delta=0.0075$) |
+| **HistGradientBoosting (Default)** | 0.0554 | 0.0766 | 0.0059 | 0.9381 | 0.0490 | 0.9535 | 1.20s | High Scalability ($\Delta=0.0064$) |
+| **Gradient Boosting Regressor** | 0.0556 | 0.0774 | 0.0060 | 0.9369 | 0.0502 | 0.9511 | 52.50s | High Accuracy ($\Delta=0.0054$) |
+| **Random Forest Regressor** | 0.0587 | 0.0829 | 0.0069 | 0.9275 | 0.0308 | 0.9804 | 13.02s | Slight Variance ($\Delta=0.0279$) |
+| **Decision Tree Regressor** | 0.0678 | 0.0967 | 0.0093 | 0.9015 | 0.0482 | 0.9495 | 1.62s | Non-linear Thresholds ($\Delta=0.0196$) |
+| **Linear Regression (OLS)** | 0.0796 | 0.1068 | 0.0114 | 0.8799 | 0.0798 | 0.8788 | 0.19s | Zero Overfitting ($\Delta=-0.0002$) |
+| **Ridge Regression (L2)** | 0.0796 | 0.1068 | 0.0114 | 0.8799 | 0.0798 | 0.8788 | 0.12s | Zero Overfitting ($\Delta=-0.0002$) |
 | **Dummy Regressor (Baseline)** | 0.2688 | 0.3081 | 0.0949 | -0.0001 | 0.2671 | 0.0000 | 0.00s | Baseline Error Floor |
 
-### Model Selection Nuance & Champion Justification
-The empirical results reveal a clear statistical trade-off between the two top-performing gradient boosting models:
-- **XGBoost Regressor** achieved the **lowest Test MAE across all models (0.0546)**, optimizing for absolute linear deviation.
-- **Tuned HistGradientBoosting Regressor** achieved the **lowest Test RMSE (0.0763)**, the lowest Test MSE (0.0058), and the **highest explained variance ($R^2 = 0.9386$)**, with a virtually identical Test MAE of 0.0547 (differing by only ~0.0001).
-
-**Tuned HistGradientBoosting Regressor** is selected as the deployable champion model for three technical reasons:
-1. **Suppression of Extreme Outlier Errors (Lowest RMSE):** In battle royale ranking, large prediction errors are significantly more damaging than minor deviations. By minimizing squared loss (RMSE: 0.0763, MSE: 0.0058), Tuned HistGradientBoosting penalizes and suppresses extreme mispredictions more effectively than any other model.
-2. **Maximum Explained Variance (Highest $R^2$):** At $R^2 = 0.9386$, it explains 93.86% of the variance in placement percentiles across out-of-sample matches.
-3. **Pure Scikit-Learn Native Deployment:** HistGradientBoosting requires zero external C++ runtime or OpenMP shared library dependencies, produces a compact serialized artifact (~1.1 MB), and delivers sub-millisecond inference latency in pure Python environments.
+### Champion Model Selection & Technical Justification
+**Tuned HistGradientBoosting Regressor** is decisively selected as the champion model:
+1. **Unanimous Performance Leadership:** It achieves the **lowest Test MAE (0.0545)**, **lowest Test RMSE (0.0762)**, **lowest Test MSE (0.0058)**, and **highest explained variance ($R^2 = 0.9388$)** across all benchmarked algorithms.
+2. **Leak-Free Group Tuning:** Hyperparameter optimization (`learning_rate=0.08`, `max_iter=150`, `max_leaf_nodes=63`, `min_samples_leaf=20`) via `GroupKFold(n_splits=3)` on `matchId` yielded genuine generalization gains while strictly isolating matches.
+3. **Suppression of Extreme Outlier Errors:** By minimizing squared error, it penalizes and suppresses extreme mispredictions across dynamic battle royale endgame conditions.
+4. **Pure Scikit-Learn Native Deployment:** HistGradientBoosting requires zero external C++ runtime or OpenMP shared library dependencies, produces a compact serialized artifact (~1.1 MB), and delivers sub-millisecond inference latency in pure Python environments.
 
 ---
 
@@ -148,7 +146,7 @@ The empirical results reveal a clear statistical trade-off between the two top-p
 An interactive **Streamlit Web Application** (`app.py`) is provided, directly powered by the exported champion model artifact (`model/best_model.pkl`).
 
 ### Application Features & Navigation
-- **🏠 Home Dashboard:** Executive overview, key performance indicators (MAE: 0.0547, RMSE: 0.0763, R²: 93.86%), dataset architecture, and primary data science findings.
+- **🏠 Home Dashboard:** Executive overview, key performance indicators (MAE: 0.0545, RMSE: 0.0762, R²: 93.88%), dataset architecture, and primary data science findings.
 - **🎯 Single Prediction:** Interactive parameter inputs for movement, combat, items, match context, and transparent squad context handling (auto-estimated from player performance or custom squad telemetry). Displays predicted `winPlacePerc`, finish tier classification, match placement rank estimate, and Plotly gauge visualization.
 - **📁 Batch CSV Prediction:** High-throughput batch scoring with downloadable CSV template, automated 39-feature engineering, results table, interactive histogram, and one-click predictions download.
 - **📊 Model Benchmarking:** Full 9-model comparison table with interactive Plotly bar charts for MAE, RMSE, and R², plus permutation feature importance visualization.

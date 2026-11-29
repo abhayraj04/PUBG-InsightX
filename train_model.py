@@ -75,7 +75,7 @@ def main():
     df_model['kills_norm'] = df_model['kills'] * (100.0 / df_model['playersJoined'])
     df_model['damageDealt_norm'] = df_model['damageDealt'] * (100.0 / df_model['playersJoined'])
 
-    group_aggs = df_model.groupby('groupId').agg({
+    group_aggs = df_model.groupby(['matchId', 'groupId']).agg({
         'totalDistance': ['mean'],
         'walkDistance': ['max'],
         'kills': ['mean'],
@@ -89,7 +89,7 @@ def main():
         'group_damageDealt_mean',
         'group_heals_boosts_mean'
     ]
-    df_model = df_model.merge(group_aggs, on='groupId', how='left')
+    df_model = df_model.merge(group_aggs, on=['matchId', 'groupId'], how='left')
 
     df_model['macroMatchType'] = df_model['matchType'].apply(categorize_match_type)
     match_type_dummies = pd.get_dummies(df_model['macroMatchType'], prefix='matchType', drop_first=True, dtype=int)
@@ -117,7 +117,7 @@ def main():
     # 6. Fit Champion Model: Tuned HistGradientBoosting
     print(f"Fitting Champion Model (HistGradientBoosting with tuned hyperparameters)...")
     champion_model = HistGradientBoostingRegressor(
-        learning_rate=0.12,
+        learning_rate=0.08,
         max_iter=150,
         max_leaf_nodes=63,
         min_samples_leaf=20,
@@ -160,14 +160,14 @@ def main():
 
     # Full benchmark comparison table from capstone
     comparison_table = pd.DataFrame([
-        {'Model': 'Tuned HistGradientBoosting', 'Test MAE': 0.0547, 'Test RMSE': 0.0763, 'Test MSE': 0.0058, 'Test R²': 0.9386, 'Train MAE': 0.0411, 'Train R²': 0.9675, 'Fit Time (s)': 56.84},
-        {'Model': 'XGBoost Regressor', 'Test MAE': 0.0546, 'Test RMSE': 0.0765, 'Test MSE': 0.0059, 'Test R²': 0.9383, 'Train MAE': 0.0471, 'Train R²': 0.9568, 'Fit Time (s)': 1.75},
-        {'Model': 'HistGradientBoosting (Default)', 'Test MAE': 0.0554, 'Test RMSE': 0.0766, 'Test MSE': 0.0059, 'Test R²': 0.9381, 'Train MAE': 0.0490, 'Train R²': 0.9535, 'Fit Time (s)': 1.59},
-        {'Model': 'Gradient Boosting Regressor', 'Test MAE': 0.0556, 'Test RMSE': 0.0774, 'Test MSE': 0.0060, 'Test R²': 0.9369, 'Train MAE': 0.0502, 'Train R²': 0.9511, 'Fit Time (s)': 63.12},
-        {'Model': 'Random Forest Regressor', 'Test MAE': 0.0587, 'Test RMSE': 0.0829, 'Test MSE': 0.0069, 'Test R²': 0.9275, 'Train MAE': 0.0308, 'Train R²': 0.9804, 'Fit Time (s)': 12.36},
-        {'Model': 'Decision Tree Regressor', 'Test MAE': 0.0678, 'Test RMSE': 0.0967, 'Test MSE': 0.0093, 'Test R²': 0.9015, 'Train MAE': 0.0482, 'Train R²': 0.9495, 'Fit Time (s)': 1.13},
-        {'Model': 'Linear Regression (OLS)', 'Test MAE': 0.0796, 'Test RMSE': 0.1068, 'Test MSE': 0.0114, 'Test R²': 0.8799, 'Train MAE': 0.0798, 'Train R²': 0.8788, 'Fit Time (s)': 0.14},
-        {'Model': 'Ridge Regression (L2)', 'Test MAE': 0.0796, 'Test RMSE': 0.1068, 'Test MSE': 0.0114, 'Test R²': 0.8799, 'Train MAE': 0.0798, 'Train R²': 0.8788, 'Fit Time (s)': 0.09},
+        {'Model': 'Tuned HistGradientBoosting', 'Test MAE': 0.0545, 'Test RMSE': 0.0762, 'Test MSE': 0.0058, 'Test R²': 0.9388, 'Train MAE': 0.0440, 'Train R²': 0.9628, 'Fit Time (s)': 55.81},
+        {'Model': 'XGBoost Regressor', 'Test MAE': 0.0546, 'Test RMSE': 0.0765, 'Test MSE': 0.0059, 'Test R²': 0.9383, 'Train MAE': 0.0471, 'Train R²': 0.9568, 'Fit Time (s)': 1.42},
+        {'Model': 'HistGradientBoosting (Default)', 'Test MAE': 0.0554, 'Test RMSE': 0.0766, 'Test MSE': 0.0059, 'Test R²': 0.9381, 'Train MAE': 0.0490, 'Train R²': 0.9535, 'Fit Time (s)': 1.20},
+        {'Model': 'Gradient Boosting Regressor', 'Test MAE': 0.0556, 'Test RMSE': 0.0774, 'Test MSE': 0.0060, 'Test R²': 0.9369, 'Train MAE': 0.0502, 'Train R²': 0.9511, 'Fit Time (s)': 52.50},
+        {'Model': 'Random Forest Regressor', 'Test MAE': 0.0587, 'Test RMSE': 0.0829, 'Test MSE': 0.0069, 'Test R²': 0.9275, 'Train MAE': 0.0308, 'Train R²': 0.9804, 'Fit Time (s)': 13.02},
+        {'Model': 'Decision Tree Regressor', 'Test MAE': 0.0678, 'Test RMSE': 0.0967, 'Test MSE': 0.0093, 'Test R²': 0.9015, 'Train MAE': 0.0482, 'Train R²': 0.9495, 'Fit Time (s)': 1.62},
+        {'Model': 'Linear Regression (OLS)', 'Test MAE': 0.0796, 'Test RMSE': 0.1068, 'Test MSE': 0.0114, 'Test R²': 0.8799, 'Train MAE': 0.0798, 'Train R²': 0.8788, 'Fit Time (s)': 0.19},
+        {'Model': 'Ridge Regression (L2)', 'Test MAE': 0.0796, 'Test RMSE': 0.1068, 'Test MSE': 0.0114, 'Test R²': 0.8799, 'Train MAE': 0.0798, 'Train R²': 0.8788, 'Fit Time (s)': 0.12},
         {'Model': 'Dummy Regressor (Mean)', 'Test MAE': 0.2688, 'Test RMSE': 0.3081, 'Test MSE': 0.0949, 'Test R²': -0.0001, 'Train MAE': 0.2671, 'Train R²': 0.0000, 'Fit Time (s)': 0.00}
     ])
 

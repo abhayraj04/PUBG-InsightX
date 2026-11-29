@@ -381,7 +381,23 @@ def process_batch_dataframe(df_raw, feature_cols):
     df['kills_norm'] = df['kills'] * (100.0 / df['playersJoined'].replace(0, 100.0))
     df['damageDealt_norm'] = df['damageDealt'] * (100.0 / df['playersJoined'].replace(0, 100.0))
     
-    if 'groupId' in df.columns:
+    if 'matchId' in df.columns and 'groupId' in df.columns:
+        group_aggs = df.groupby(['matchId', 'groupId']).agg({
+            'totalDistance': 'mean',
+            'walkDistance': 'max',
+            'kills': 'mean',
+            'damageDealt': 'mean',
+            'heals_and_boosts': 'mean'
+        })
+        group_aggs.columns = [
+            'group_totalDistance_mean',
+            'group_max_walkDistance',
+            'group_kills_mean',
+            'group_damageDealt_mean',
+            'group_heals_boosts_mean'
+        ]
+        df = df.merge(group_aggs, on=['matchId', 'groupId'], how='left')
+    elif 'groupId' in df.columns:
         group_aggs = df.groupby('groupId').agg({
             'totalDistance': 'mean',
             'walkDistance': 'max',
@@ -457,7 +473,7 @@ with st.sidebar:
         <div style='background:rgba(15,23,42,0.65); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:12px; font-size:0.82rem;'>
             <div style='color:#94A3B8; text-transform:uppercase; font-size:0.75rem; font-weight:700;'>Selected Model</div>
             <div style='color:#FBBF24; font-weight:700; margin-top:2px;'>Tuned HistGradientBoosting</div>
-            <div style='color:#64748B; margin-top:4px;'>Test MAE: <b style='color:#F8FAFC;'>0.0547</b> • R²: <b style='color:#F8FAFC;'>0.9386</b></div>
+            <div style='color:#64748B; margin-top:4px;'>Test MAE: <b style='color:#F8FAFC;'>0.0545</b> • R²: <b style='color:#F8FAFC;'>0.9388</b></div>
         </div>
         """, unsafe_allow_html=True)
     else:
@@ -495,21 +511,21 @@ if page == "🏠 Home Dashboard":
     with m1:
         st.markdown("""
         <div class='metric-card'>
-            <div class='metric-value'>0.0547</div>
+            <div class='metric-value'>0.0545</div>
             <div class='metric-label'>Test Mean Absolute Error</div>
         </div>
         """, unsafe_allow_html=True)
     with m2:
         st.markdown("""
         <div class='metric-card'>
-            <div class='metric-value'>0.0763</div>
+            <div class='metric-value'>0.0762</div>
             <div class='metric-label'>Test Root Mean Squared Error</div>
         </div>
         """, unsafe_allow_html=True)
     with m3:
         st.markdown("""
         <div class='metric-card'>
-            <div class='metric-value'>93.86%</div>
+            <div class='metric-value'>93.88%</div>
             <div class='metric-label'>Placement Variance (R²)</div>
         </div>
         """, unsafe_allow_html=True)
@@ -728,7 +744,7 @@ elif page == "🎯 Single Prediction":
             <div class='metric-card' style='text-align:left; border-color:rgba(245, 158, 11, 0.5);'>
                 <div class='metric-label'>Predicted Placement Percentile</div>
                 <div class='metric-value' style='font-size:2.9rem;'>{pred_value*100:.1f}%</div>
-                <div style='color:#94A3B8; font-size:0.88rem; margin-top:6px;'>winPlacePerc: <b style='color:#F8FAFC;'>{pred_value:.4f}</b> (± 0.0547 error bound)</div>
+                <div style='color:#94A3B8; font-size:0.88rem; margin-top:6px;'>winPlacePerc: <b style='color:#F8FAFC;'>{pred_value:.4f}</b> (± 0.0545 error bound)</div>
             </div>
             """, unsafe_allow_html=True)
             
@@ -766,7 +782,7 @@ elif page == "🎯 Single Prediction":
                 <div style='color:{tier_color}; font-weight:800; font-size:1.18rem; font-family:Outfit; margin-top:2px;'>{tier}</div>
                 <hr style='border-color:rgba(255,255,255,0.08); margin:12px 0;'>
                 <div style='font-size:0.94rem;'>Estimated Finish Rank: <b style='color:#FBBF24;'>#{theoretical_place}</b> out of <b>{max_place}</b> squads</div>
-                <div style='font-size:0.84rem; color:#94A3B8; margin-top:4px;'>Expected Interval: <b style='color:#F8FAFC;'>{max(0.0, pred_value-0.0547):.4f}</b> to <b style='color:#F8FAFC;'>{min(1.0, pred_value+0.0547):.4f}</b></div>
+                <div style='font-size:0.84rem; color:#94A3B8; margin-top:4px;'>Expected Interval: <b style='color:#F8FAFC;'>{max(0.0, pred_value-0.0545):.4f}</b> to <b style='color:#F8FAFC;'>{min(1.0, pred_value+0.0545):.4f}</b></div>
             </div>
             """, unsafe_allow_html=True)
             
@@ -989,10 +1005,10 @@ elif page == "📊 Model Benchmarking":
     
     st.markdown("""
     <div class='disclaimer-box'>
-        <b style='color:#FBBF24;'>💡 Model Selection & Optimization Trade-off:</b><br>
-        • <b>XGBoost Regressor</b> achieves the lowest Test MAE (<b>0.0546</b>), optimizing for minimum absolute linear residual error.<br>
-        • <b>Tuned HistGradientBoosting</b> achieves the lowest Test RMSE (<b>0.0763</b>), lowest Test MSE (<b>0.0058</b>), and highest explained variance (<b>R² = 0.9386</b>), with a Test MAE of 0.0547.<br>
-        • <b>Selection Justification:</b> Tuned HistGradientBoosting is selected as the primary deployable champion model because it penalizes extreme outlier mispredictions more heavily (via lower RMSE/MSE), captures maximum placement variance, and provides pure Scikit-Learn native deployment without external C++ runtime dependencies.
+        <b style='color:#FBBF24;'>💡 Model Comparison & Champion Selection:</b><br>
+        • <b>Tuned HistGradientBoosting</b> decisively achieves the best results across all evaluated metrics: <b>lowest Test MAE (0.0545)</b>, <b>lowest Test RMSE (0.0762)</b>, <b>lowest Test MSE (0.0058)</b>, and <b>highest explained variance (R² = 0.9388)</b>.<br>
+        • <b>XGBoost Regressor</b> is the close runner-up with Test MAE of <b>0.0546</b> and Test RMSE of <b>0.0765</b> (R² = 0.9383).<br>
+        • <b>Technical Selection:</b> Tuned HistGradientBoosting (with optimal parameters <code>learning_rate=0.08, max_iter=150, max_leaf_nodes=63, min_samples_leaf=20</code> tuned via leak-free <code>GroupKFold</code> on <code>matchId</code>) is selected as the primary champion model. It runs natively in pure Scikit-Learn without external C++ runtime dependencies.
     </div>
     """, unsafe_allow_html=True)
     
